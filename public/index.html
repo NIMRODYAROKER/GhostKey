@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GhostKey</title>
+<meta name="description" content="סיסמאות חזקות בלחיצה, נעולות כל אחת בכספת משלה">
+<meta name="theme-color" content="#e6eef9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="GhostKey">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GhostKey">
+<meta property="og:title" content="GhostKey – הכספת של הסיסמאות שלך">
+<meta property="og:description" content="סיסמאות חזקות בלחיצה, נעולות כל אחת בכספת משלה ונפתחות בפנים או בקוד">
+<meta property="og:image" content="https://ghostkey.nimrodyaroker.workers.dev/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://ghostkey.nimrodyaroker.workers.dev/">
+<meta property="og:locale" content="he_IL">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="GhostKey – הכספת של הסיסמאות שלך">
+<meta name="twitter:description" content="סיסמאות חזקות בלחיצה, נעולות כל אחת בכספת משלה ונפתחות בפנים או בקוד">
+<meta name="twitter:image" content="https://ghostkey.nimrodyaroker.workers.dev/og.jpg">
+<link rel="preload" href="/fonts/rubik-he.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css?v=1">
+<script src="/app.js?v=1" defer></script>
+</head>
+<body>
+<!-- living background: drifting hex grid, breathing glow, scan line -->
+<div class="bg" aria-hidden="true">
+  <div class="bg-hex"></div>
+  <div class="bg-orb o1"></div>
+  <div class="bg-orb o2"></div>
+  <div class="bg-orb o3"></div>
+  <div class="bg-scan"></div>
+  <div class="bg-dust"></div>
+</div>
+
+<main id="app">
+  <!-- boot -->
+  <section class="screen on" id="s-boot">
+    <div class="boot-logo"><svg class="ghost" viewBox="0 0 64 64"><use href="#i-ghost"/></svg></div>
+  </section>
+
+  <!-- sign in / sign up -->
+  <section class="screen" id="s-auth">
+    <div class="auth-hero">
+      <div class="hero-logo"><svg viewBox="0 0 64 64"><use href="#i-ghost"/></svg></div>
+      <h1 class="brand-xl" dir="ltr">GhostKey</h1>
+      <p class="tag">כל סיסמה בכספת משלה. רק אתה פותח.</p>
+    </div>
+    <div class="glass auth-card">
+      <div class="seg" role="tablist">
+        <button class="seg-b on" data-mode="login" role="tab">כניסה</button>
+        <button class="seg-b" data-mode="register" role="tab">הרשמה</button>
+        <span class="seg-pill"></span>
+      </div>
+      <form id="f-auth" autocomplete="on" novalidate>
+        <label class="fld"><span>שם משתמש</span>
+          <input id="a-user" name="username" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required></label>
+        <label class="fld"><span>סיסמה ראשית</span>
+          <input id="a-pass" name="password" type="password" dir="ltr" autocomplete="current-password" maxlength="200" required></label>
+        <div class="reg-only">
+          <label class="fld"><span>שוב את הסיסמה הראשית</span>
+            <input id="a-pass2" type="password" dir="ltr" autocomplete="new-password" maxlength="200"></label>
+          <div class="meter"><i></i><b id="a-meter">לפחות 10 תווים</b></div>
+          <p class="note">הסיסמה הראשית היא המפתח לכל הכספות. אנחנו לא שומרים אותה ולא יכולים לראות אותה.</p>
+        </div>
+        <p class="err" id="a-err" role="alert"></p>
+        <button class="btn primary big" id="a-go" type="submit">כניסה</button>
+      </form>
+      <button class="link" id="a-forgot">שכחתי את הסיסמה הראשית</button>
+    </div>
+  </section>
+
+  <!-- forgot master password -->
+  <section class="screen" id="s-recover">
+    <div class="top"><button class="back" data-go="auth"><svg><use href="#i-back"/></svg>חזרה</button></div>
+    <h2 class="h-xl">שחזור עם<br>קוד השחזור</h2>
+    <p class="sub">את הקוד קיבלת כשנרשמת. הוא עובד פעם אחת, ואחרי השחזור תקבל קוד חדש.</p>
+    <form class="glass form" id="f-rec" novalidate>
+      <label class="fld"><span>שם משתמש</span><input id="r-user" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"></label>
+      <label class="fld"><span>קוד שחזור</span><input id="r-code" dir="ltr" class="mono" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label>
+      <label class="fld"><span>סיסמה ראשית חדשה</span><input id="r-pass" type="password" dir="ltr" autocomplete="new-password" maxlength="200"></label>
+      <label class="fld"><span>שוב את הסיסמה החדשה</span><input id="r-pass2" type="password" dir="ltr" autocomplete="new-password" maxlength="200"></label>
+      <p class="err" id="r-err" role="alert"></p>
+      <button class="btn primary big" type="submit">שחזור</button>
+    </form>
+  </section>
+
+  <!-- recovery code shown once -->
+  <section class="screen" id="s-code">
+    <div class="code-ill"><svg viewBox="0 0 64 64"><use href="#i-shieldkey"/></svg></div>
+    <h2 class="h-xl">קוד השחזור שלך</h2>
+    <p class="sub">אם תשכח את הסיסמה הראשית, רק הקוד הזה יחזיר לך את הסיסמאות. שמור אותו מחוץ לאתר – צילום מסך, פתק במגירה או מנהל הסיסמאות של אפל.</p>
+    <div class="glass code-box"><span class="mono" id="c-code" dir="ltr"></span>
+      <button class="btn ghost" id="c-copy"><svg><use href="#i-copy"/></svg>העתקה</button></div>
+    <label class="check"><input type="checkbox" id="c-ok"><span class="box"><svg><use href="#i-check"/></svg></span>שמרתי את הקוד במקום בטוח</label>
+    <button class="btn primary big" id="c-next" disabled>המשך</button>
+  </section>
+
+  <!-- set quick code + face -->
+  <section class="screen" id="s-pinset">
+    <h2 class="h-xl" id="ps-title">בחר קוד מהיר</h2>
+    <p class="sub" id="ps-sub">6 ספרות לפתיחת הכספות בטלפון הזה</p>
+    <div class="pin-host" id="ps-pad"></div>
+  </section>
+
+  <section class="screen" id="s-face">
+    <div class="face-ill"><svg viewBox="0 0 64 64"><use href="#i-face"/></svg><i class="face-scan"></i></div>
+    <h2 class="h-xl">פתיחה בפנים?</h2>
+    <p class="sub">במקום להקליד קוד, הכספות ייפתחו במבט. הקוד המהיר נשאר לגיבוי.</p>
+    <p class="err" id="f-err" role="alert"></p>
+    <button class="btn primary big" id="f-yes">כן, פתיחה בפנים</button>
+    <button class="link" id="f-no">לא עכשיו</button>
+  </section>
+
+  <!-- master password unlock (new phone) -->
+  <section class="screen" id="s-master">
+    <div class="hero-logo sm"><svg viewBox="0 0 64 64"><use href="#i-ghost"/></svg></div>
+    <h2 class="h-xl">שלום <span id="m-name" dir="ltr"></span></h2>
+    <p class="sub">בטלפון הזה עוד אין קוד מהיר. היכנס פעם אחת עם הסיסמה הראשית.</p>
+    <form class="glass form" id="f-master" novalidate>
+      <input class="hide" autocomplete="username" id="m-user" dir="ltr" tabindex="-1" aria-hidden="true">
+      <label class="fld"><span>סיסמה ראשית</span><input id="m-pass" type="password" dir="ltr" autocomplete="current-password" maxlength="200"></label>
+      <p class="err" id="m-err" role="alert"></p>
+      <button class="btn primary big" type="submit">פתיחה</button>
+    </form>
+    <button class="link" id="m-out">יציאה מהחשבון</button>
+  </section>
+
+  <!-- lock screen -->
+  <section class="screen" id="s-lock">
+    <div class="lock-top">
+      <div class="hero-logo sm"><svg viewBox="0 0 64 64"><use href="#i-ghost"/></svg></div>
+      <h2 class="h-lg">הכספות נעולות</h2>
+    </div>
+    <button class="face-btn" id="l-face"><svg viewBox="0 0 64 64"><use href="#i-face"/></svg><span>פתיחה בפנים</span></button>
+    <div class="pin-host" id="l-pad"></div>
+    <button class="link" id="l-master">כניסה עם הסיסמה הראשית</button>
+  </section>
+
+  <!-- home: vault stack -->
+  <section class="screen" id="s-home">
+    <header class="bar">
+      <button class="avatar" id="h-me" aria-label="הגדרות"></button>
+      <div class="brand"><span dir="ltr">GHOSTKEY</span><i class="lg"><svg viewBox="0 0 64 64"><use href="#i-ghost"/></svg></i></div>
+    </header>
+    <div class="create-wrap">
+      <button class="create" id="h-new" aria-label="סיסמה חדשה">
+        <i class="ring r1"></i><i class="ring r2"></i>
+        <span class="create-core"><svg viewBox="0 0 24 24"><use href="#i-key"/></svg><b>סיסמה חדשה</b></span>
+      </button>
+    </div>
+    <div class="stack-head">
+      <span class="count" id="h-count"></span>
+      <button class="search-pill" id="h-search"><svg><use href="#i-search"/></svg><input id="h-q" placeholder="חיפוש" maxlength="40" enterkeyhint="search" aria-label="חיפוש"></button>
+    </div>
+    <div class="stack" id="h-stack" aria-live="polite"></div>
+    <p class="stack-hint" id="h-hint">החלק למעלה ולמטה בין הכספות · לחץ לפתיחה</p>
+    <div class="rail" id="h-rail"></div>
+  </section>
+</main>
+
+<!-- bottom sheet -->
+<div class="dim" id="dim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grip"></div><div class="sheet-in" id="sheet-in"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="busy" id="busy"><div class="busy-in"><i class="spin"></i><span id="busy-t">מצפין…</span></div></div>
+
+<!-- icons -->
+<svg class="defs" aria-hidden="true">
+  <symbol id="i-ghost" viewBox="0 0 64 64"><path d="M32 6C20.4 6 12 14.6 12 26v31l6.7-5 6.6 5 6.7-5 6.7 5 6.6-5 6.7 5V26C52 14.6 43.6 6 32 6z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="27" r="5.5" fill="currentColor"/><path d="M32 30l-3.5 11h7z" fill="currentColor"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L19 4"/><path d="M16 7l2.5 2.5"/><path d="M14 9l2 2"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 7.7-1.5"/></g></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></g></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></g></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/></g></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></g></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></g></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/></g></symbol>
+  <symbol id="i-delete" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-5 6M12 9l5 6"/></g></symbol>
+  <symbol id="i-face" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20v-6a6 6 0 0 1 6-6h6M44 8h6a6 6 0 0 1 6 6v6M56 44v6a6 6 0 0 1-6 6h-6M20 56h-6a6 6 0 0 1-6-6v-6"/><path d="M23 24v4M41 24v4M32 25v11h-3M24 43c5 4 11 4 16 0"/></g></symbol>
+  <symbol id="i-shieldkey" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 5l21 9v15c0 14-9 25-21 30C20 54 11 43 11 29V14z"/><circle cx="32" cy="28" r="6"/><path d="M32 34v12M32 41h5"/></g></symbol>
+</svg>
+</body>
+</html>
