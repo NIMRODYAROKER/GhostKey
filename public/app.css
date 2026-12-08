@@ -162,15 +162,15 @@ svg{display:block}
 .avatar:active{transform:scale(.9)}
 
 .create-wrap{display:flex;justify-content:center;padding:clamp(14px,3.5vh,34px) 0 clamp(10px,2.5vh,24px)}
-.create{--shield:polygon(50.0% 0.0%,100.0% 16.2%,100.0% 45.6%,99.0% 55.6%,96.1% 64.6%,91.5% 72.8%,85.3% 80.0%,77.9% 86.3%,69.5% 91.7%,60.1% 96.3%,50.0% 100.0%,39.9% 96.3%,30.5% 91.7%,22.1% 86.3%,14.7% 80.0%,8.5% 72.8%,3.9% 64.6%,1.0% 55.6%,0.0% 45.6%,0.0% 16.2%);position:relative;width:clamp(124px,19vh,156px);height:calc(clamp(124px,19vh,156px) * 1.17);transition:transform .4s var(--spring);filter:drop-shadow(0 22px 26px rgba(29,107,255,.45))}
+.create{position:relative;width:clamp(138px,21vh,176px);height:clamp(138px,21vh,176px);border-radius:50%;transition:transform .4s var(--spring)}
 .create:active{transform:scale(.92);transition-duration:.12s}
-.create-core{position:absolute;inset:0;clip-path:var(--shield);padding-bottom:8%;background:linear-gradient(150deg,#2a78ff,var(--blue2));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;box-shadow:0 26px 50px -12px rgba(29,107,255,.75),inset 0 2px 0 rgba(255,255,255,.25),inset 0 -10px 30px rgba(5,15,50,.35);overflow:hidden}
+.create-core{position:absolute;inset:0;border-radius:50%;background:linear-gradient(150deg,#2a78ff,var(--blue2));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;box-shadow:0 26px 50px -12px rgba(29,107,255,.75),inset 0 2px 0 rgba(255,255,255,.25),inset 0 -10px 30px rgba(5,15,50,.35);overflow:hidden}
 .create-core:before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 70%,rgba(159,224,255,.45) 85%,transparent 100%);animation:spin 5s linear infinite}
 .create-core svg{width:clamp(34px,5.4vh,44px);height:clamp(34px,5.4vh,44px);color:var(--ice);position:relative;filter:drop-shadow(0 0 10px rgba(159,224,255,.8))}
 .create-core b{position:relative;font-size:clamp(15px,2.3vh,18px);font-weight:700}
-.ring{position:absolute;inset:0;clip-path:var(--shield);background:rgba(29,107,255,.16);animation:ripple 3.2s var(--ease) infinite}
+.ring{position:absolute;border-radius:50%;inset:0;border:1.5px solid rgba(29,107,255,.22);animation:ripple 3.2s var(--ease) infinite}
 .ring.r2{animation-delay:-1.6s}
-@keyframes ripple{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.32);opacity:0}}
+@keyframes ripple{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.45);opacity:0}}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 .stack-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px;height:40px}
