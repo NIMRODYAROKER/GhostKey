@@ -496,11 +496,16 @@ let lockPad = null;
 function showLock() {
   const fb = $('#l-face');
   fb.classList.toggle('show', !!S.dev?.face);
-  fb.onclick = () => {
+  let faceBusy = false;
+  const tryFace = (auto) => {
+    if (faceBusy || !S.dev?.face) return;
+    faceBusy = true;
     faceGetRaw(S.dev.face.cred, S.dev.face.salt)
       .then(akFromFaceOut).then(enterVault)
-      .catch(e => { const m = faceErr(e); if (m) lockPad.msg.textContent = m; });
+      .catch(e => { if (auto && e && e.name === 'NotAllowedError') return; const m = faceErr(e); if (m && lockPad) lockPad.msg.textContent = m; })
+      .finally(() => { faceBusy = false; });
   };
+  fb.onclick = () => tryFace(false);
   if (lockPad) lockPad.destroy();
   lockPad = pinPad($('#l-pad'), {
     face: S.dev?.face ? () => fb.click() : null,
@@ -514,6 +519,8 @@ function showLock() {
   });
   $('#l-master').onclick = () => startMaster();
   show('lock');
+  // scan the face right away; if it fails, the quick code pad is already there
+  if (S.dev?.face && document.visibilityState === 'visible') setTimeout(() => { if (current === 'lock') tryFace(true); }, 350);
 }
 
 // forgot master password
@@ -676,7 +683,7 @@ function go(d) {
     else if (moved && (dy > 60 || (fast && dy > 0))) go(-1);
     else if (!moved && e.type === 'pointerup' && downCard) {
       const i = Number(downCard.dataset.i);
-      if (i === S.idx) openFolder(S.view[i], startFace()); else { S.idx = i; layout(); }
+      if (i === S.idx) openFolder(S.view[i]); else { S.idx = i; layout(); }
     } else layout();
     downCard = null;
   };
@@ -685,7 +692,7 @@ function go(d) {
   st.addEventListener('wheel', (e) => { e.preventDefault(); if (Math.abs(e.deltaY) > 8) { clearTimeout(st._w); st._w = setTimeout(() => go(e.deltaY > 0 ? 1 : -1), 40); } }, { passive: false });
   st.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') go(1); else if (e.key === 'ArrowUp') go(-1);
-    else if ((e.key === 'Enter' || e.key === ' ') && S.view[S.idx]) openFolder(S.view[S.idx], startFace());
+    else if ((e.key === 'Enter' || e.key === ' ') && S.view[S.idx]) openFolder(S.view[S.idx]);
   });
 })();
 $('#h-q').addEventListener('input', () => { S.q = $('#h-q').value; S.idx = 0; renderHome(); });
@@ -754,16 +761,12 @@ function showCreated(el, item, pw) {
 }
 
 // ---------------- open a folder ----------------
-async function openFolder(item, faceOut) {
+// The folder opens without asking. The password itself stays locked until
+// "show" / "copy" (or replace / delete) is tapped: then face, and if that fails, the quick code.
+function openFolder(item) {
   if (!item) return;
   haptic();
-  const ak = await verifySheet('פתיחת ' + item.name, faceOut);
-  if (!ak) return;
-  let data;
-  try { data = await openSecret(ak, S.keys.encPriv, item.secret); }
-  catch { toast('לא הצלחנו לפתוח את הכספת'); return; }
-  finally { wipe(ak); }
-  setTimeout(() => folderSheet(item, data.p), 380);
+  folderSheet(item);
 }
 function cleanUrl(v) {
   v = String(v || '').trim();
@@ -771,32 +774,84 @@ function cleanUrl(v) {
   if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
   try { const u = new URL(v); if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) return null; return u.href.slice(0, 300); } catch { return null; }
 }
-function folderSheet(item, pw) {
-  let left = 90, timer;
-  let shown = false;
+function folderSheet(item) {
+  let left = 90, timer = null;
+  let shown = false, pw = null, busyOpen = false, pad = null;
   openSheet((el) => {
     const head = h('div', 'folder-head');
     const ic = h('div', 'folder-ic', [...item.name][0] || '•');
-    const ul = h('span', 'ul'); ul.appendChild(icon('unlock')); ic.appendChild(ul);
-    head.append(ic, h('h3', 'sh-title', item.name));
+    const ul = h('span', 'ul locked'); ul.appendChild(icon('lock')); ic.appendChild(ul);
+    const addMini = h('button', 'mini-link'); addMini.append(icon('plus'), document.createTextNode('קישור'));
+    addMini.setAttribute('aria-label', 'הוספת קישור לאתר');
+    head.append(ic, h('h3', 'sh-title', item.name), addMini);
     const box = h('div', 'pw-box');
     const t = h('div', 'pw-text masked', '•'.repeat(12));
     const tools = h('div', 'pw-tools');
     const eye = btn('glassy', 'הצג', 'eye');
-    eye.onclick = () => {
+    const cp = btn('glassy', 'העתקה', 'copy');
+    tools.append(cp, eye);
+    box.append(t, tools);
+    const padHost = h('div', 'unlock-pad');
+    const tm = h('p', 'timer');
+
+    const gotAk = async (ak, after) => {
+      let data;
+      try { data = await openSecret(ak, S.keys.encPriv, item.secret); }
+      catch { toast('לא הצלחנו לפתוח את הכספת'); busyOpen = false; return; }
+      finally { wipe(ak); }
+      pw = data.p; busyOpen = false;
+      if (pad) { pad.destroy(); pad = null; }
+      padHost.replaceChildren(); padHost.classList.remove('on');
+      ul.classList.remove('locked'); ul.replaceChildren(icon('unlock'));
+      haptic();
+      const tick = () => { tm.textContent = `הכספת תינעל שוב בעוד ${left} שניות`; if (left-- <= 0) closeSheet(); };
+      tick(); timer = setInterval(tick, 1000);
+      if (after) after();
+    };
+    const showPad = (after, msg) => {
+      if (pad) pad.destroy();
+      padHost.replaceChildren(h('p', 'sh-sub', 'הקלד את הקוד המהיר'));
+      const host = h('div');
+      padHost.appendChild(host);
+      padHost.classList.add('on');
+      pad = pinPad(host, {
+        face: S.dev?.face ? () => faceTry(after) : null,
+        onDone: async (pin) => {
+          const ak = await akFromPin(pin);
+          if (ak == null) return true;
+          if (typeof ak === 'string') return ak;
+          await gotAk(ak, after);
+          return true;
+        },
+      });
+      if (msg) pad.msg.textContent = msg;
+      setTimeout(() => padHost.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
+    };
+    // must run straight inside the tap (iPhone shows Face ID only from a tap)
+    const faceTry = (after) => {
+      if (busyOpen) return;
+      const fo = startFace();
+      if (!fo) { showPad(after); return; }
+      busyOpen = true;
+      fo.then(akFromFaceOut).then(ak => gotAk(ak, after))
+        .catch(e => { busyOpen = false; showPad(after, faceErr(e)); });
+    };
+    const need = (after) => { if (pw) after(); else faceTry(after); };
+
+    const reveal = () => {
       shown = !shown;
       t.classList.toggle('masked', !shown);
       t.textContent = shown ? pw : '•'.repeat(12);
       eye.replaceChildren(icon(shown ? 'eyeoff' : 'eye'), document.createTextNode(shown ? 'הסתר' : 'הצג'));
     };
-    const cp = btn('glassy', 'העתקה', 'copy');
-    cp.onclick = () => copyText(pw, 'הסיסמה הועתקה', cp);
-    tools.append(cp, eye);
-    box.append(t, tools);
+    eye.onclick = () => need(reveal);
+    cp.onclick = () => need(() => copyText(pw, 'הסיסמה הועתקה', cp));
 
+    const linkSep = h('div', 'sep');
     const linkArea = h('div', 'sh-col');
     const drawLink = (editing) => {
       linkArea.replaceChildren();
+      addMini.hidden = editing || !!item.url;
       if (editing) {
         const inp = h('input', 'input'); inp.dir = 'ltr'; inp.placeholder = 'instagram.com'; inp.value = item.url; inp.inputMode = 'url'; inp.autocapitalize = 'none';
         const row = h('div', 'sh-row');
@@ -821,19 +876,16 @@ function folderSheet(item, pw) {
         const ed = h('button', 'ib'); ed.appendChild(icon('edit')); ed.setAttribute('aria-label', 'עריכת קישור'); ed.onclick = () => drawLink(true);
         site.append(a, ed);
         linkArea.appendChild(site);
-      } else {
-        const add = h('button', 'add-link'); add.append(icon('plus'), document.createTextNode('הוספת קישור לאתר'));
-        add.onclick = () => drawLink(true);
-        linkArea.appendChild(add);
       }
+      linkSep.hidden = !linkArea.childElementCount;
     };
+    addMini.onclick = () => drawLink(true);
     drawLink(false);
 
     const row = h('div', 'sh-row');
     const regen = btn('ghost', 'החלפה', 'refresh');
     const del = btn('danger', 'מחיקה', 'trash');
-    regen.onclick = async () => {
-      if (!regen.dataset.sure) { regen.dataset.sure = '1'; regen.lastChild.textContent = 'בטוח?'; setTimeout(() => { if (regen.isConnected) { delete regen.dataset.sure; regen.lastChild.textContent = 'החלפה'; } }, 3500); return; }
+    const doRegen = async () => {
       regen.disabled = true;
       try {
         const npw = genPassword();
@@ -846,8 +898,11 @@ function folderSheet(item, pw) {
       } catch (e) { toast(e.message); }
       regen.disabled = false; delete regen.dataset.sure; regen.lastChild.textContent = 'החלפה';
     };
-    del.onclick = async () => {
-      if (!del.dataset.sure) { del.dataset.sure = '1'; del.lastChild.textContent = 'למחוק לתמיד?'; setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; del.lastChild.textContent = 'מחיקה'; } }, 3500); return; }
+    regen.onclick = () => {
+      if (!regen.dataset.sure) { regen.dataset.sure = '1'; regen.lastChild.textContent = 'בטוח?'; setTimeout(() => { if (regen.isConnected) { delete regen.dataset.sure; regen.lastChild.textContent = 'החלפה'; } }, 3500); return; }
+      need(doRegen);
+    };
+    const doDel = async () => {
       del.disabled = true;
       try {
         await api('/api/items/' + item.id, null, 'DELETE');
@@ -855,12 +910,14 @@ function folderSheet(item, pw) {
         closeSheet(); renderHome(); toast('הכספת נמחקה');
       } catch (e) { toast(e.message); del.disabled = false; }
     };
+    del.onclick = () => {
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.lastChild.textContent = 'למחוק לתמיד?'; setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; del.lastChild.textContent = 'מחיקה'; } }, 3500); return; }
+      need(doDel);
+    };
     row.append(regen, del);
-    const tm = h('p', 'timer');
-    el.append(head, box, h('div', 'sep'), linkArea, h('div', 'sep'), row, tm);
-    const tick = () => { tm.textContent = `הכספת תינעל שוב בעוד ${left} שניות`; if (left-- <= 0) closeSheet(); };
-    tick(); timer = setInterval(tick, 1000);
-  }, () => { clearInterval(timer); pw = null; });
+    tm.textContent = S.dev?.face ? 'הצגה או העתקה נפתחות בפנים, ואם לא – בקוד' : 'הצגה או העתקה נפתחות בקוד המהיר';
+    el.append(head, box, padHost, linkSep, linkArea, h('div', 'sep'), row, tm);
+  }, () => { clearInterval(timer); if (pad) pad.destroy(); pw = null; });
 }
 
 // ---------------- copy ----------------
