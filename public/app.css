@@ -166,8 +166,8 @@ svg{display:block}
 .create:active{transform:scale(.92);transition-duration:.12s}
 .create-core{position:absolute;inset:0;border-radius:50%;background:linear-gradient(150deg,#2a78ff,var(--blue2));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;box-shadow:0 26px 50px -12px rgba(29,107,255,.75),inset 0 2px 0 rgba(255,255,255,.25),inset 0 -10px 30px rgba(5,15,50,.35);overflow:hidden}
 .create-core:before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 70%,rgba(159,224,255,.45) 85%,transparent 100%);animation:spin 5s linear infinite}
-.create-core svg{width:clamp(34px,5.4vh,44px);height:clamp(34px,5.4vh,44px);color:var(--ice);position:relative;filter:drop-shadow(0 0 10px rgba(159,224,255,.8))}
-.create-core b{position:relative;font-size:clamp(15px,2.3vh,18px);font-weight:700}
+.create-core svg{position:absolute;top:50%;left:50%;width:clamp(42px,6.6vh,54px);height:clamp(42px,6.6vh,54px);transform:translate(-50%,-50%);color:#e6f6ff;filter:drop-shadow(0 -1px 0 rgba(255,255,255,.55)) drop-shadow(0 3px 2px rgba(5,15,50,.55)) drop-shadow(0 0 12px rgba(159,224,255,.85))}
+.create-core b{position:absolute;left:0;right:0;top:calc(50% + clamp(26px,4vh,33px));text-align:center;font-size:clamp(15px,2.3vh,18px);font-weight:700;text-shadow:0 1px 2px rgba(5,15,50,.4)}
 .ring{position:absolute;border-radius:50%;inset:0;border:1.5px solid rgba(29,107,255,.22);animation:ripple 3.2s var(--ease) infinite}
 .ring.r2{animation-delay:-1.6s}
 @keyframes ripple{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.45);opacity:0}}
@@ -220,6 +220,13 @@ svg{display:block}
 .grip{width:44px;height:5px;border-radius:9px;background:rgba(11,24,48,.16);margin:0 auto 14px}
 .sh-title{font-size:28px;font-weight:800;margin-bottom:4px;letter-spacing:-.3px}
 .sh-sub{color:var(--ink2);font-size:14.5px;margin-bottom:18px;line-height:1.5}
+.sh-head{display:flex;align-items:flex-start;gap:12px}
+.sh-head .sh-title{flex:1;min-width:0}
+.pw-field{position:relative}
+.pw-field .input{padding-left:54px;text-align:right}
+.pw-field .input:placeholder-shown{direction:rtl}
+.pw-eye{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--ink2)}
+.pw-eye svg{width:20px;height:20px}
 .sh-col{display:flex;flex-direction:column;gap:12px}
 .sh-row{display:flex;gap:10px}
 .sh-row .btn{flex:1}

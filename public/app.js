@@ -701,33 +701,88 @@ $('#h-search').addEventListener('click', () => $('#h-q').focus());
 // ---------------- new password ----------------
 $('#h-new').onclick = () => {
   haptic();
-  openSheet((el) => {
-    el.append(h('h3', 'sh-title', 'סיסמה חדשה'), h('p', 'sh-sub', 'תן לה שם, ואנחנו ניצור סיסמה חזקה וננעל אותה בכספת משלה.'));
-    const col = h('div', 'sh-col');
-    const inp = h('input', 'input'); inp.placeholder = 'למשל: אינסטגרם'; inp.maxLength = 60; inp.enterKeyHint = 'done';
-    const go2 = btn('primary big', 'צור', 'key'); go2.disabled = true;
-    inp.oninput = () => { go2.disabled = !inp.value.trim(); };
-    inp.onkeydown = (e) => { if (e.key === 'Enter' && !go2.disabled) go2.click(); };
-    go2.onclick = async () => {
-      const name = inp.value.trim().slice(0, 60);
-      go2.disabled = true;
-      try {
-        const pw = genPassword();
-        const meta = await sealMeta({ n: name, u: '' });
-        const secret = await sealSecret(S.keys.pubKey, { p: pw });
-        const r = await api('/api/items', { meta, secret });
-        const item = { id: r.id, name, url: '', secret, created: r.created };
-        S.items.unshift(item);
-        S.q = ''; $('#h-q').value = ''; S.idx = 0;
-        showCreated(el, item, pw);
-        setTimeout(() => renderHome(item.id), 250);
-      } catch (e) { toast(e.message); go2.disabled = false; }
-    };
-    col.append(inp, go2);
-    el.appendChild(col);
-    setTimeout(() => inp.focus(), 380);
-  });
+  openSheet((el) => newPwSheet(el));
 };
+function sheetHead(el, title, sub, switchLabel, onSwitch) {
+  const head = h('div', 'sh-head');
+  const sw = h('button', 'mini-link', switchLabel);
+  sw.onclick = () => { haptic(); onSwitch(); };
+  head.append(h('h3', 'sh-title', title), sw);
+  el.append(head, h('p', 'sh-sub', sub));
+}
+function newPwSheet(el) {
+  el.replaceChildren();
+  sheetClose = null;
+  sheetHead(el, 'סיסמה חדשה', 'תן לה שם, ואנחנו ניצור סיסמה חזקה וננעל אותה בכספת משלה.', 'כבר יש לי סיסמה', () => importPwSheet(el));
+  const col = h('div', 'sh-col');
+  const inp = h('input', 'input'); inp.placeholder = 'למשל: אינסטגרם'; inp.maxLength = 60; inp.enterKeyHint = 'done';
+  const go2 = btn('primary big', 'צור', 'key'); go2.disabled = true;
+  inp.oninput = () => { go2.disabled = !inp.value.trim(); };
+  inp.onkeydown = (e) => { if (e.key === 'Enter' && !go2.disabled) go2.click(); };
+  go2.onclick = async () => {
+    const name = inp.value.trim().slice(0, 60);
+    go2.disabled = true;
+    try {
+      const pw = genPassword();
+      const item = await saveItem(name, pw);
+      showCreated(el, item, pw);
+    } catch (e) { toast(e.message); go2.disabled = false; }
+  };
+  col.append(inp, go2);
+  el.appendChild(col);
+  setTimeout(() => inp.focus(), 380);
+}
+async function saveItem(name, pw) {
+  const meta = await sealMeta({ n: name, u: '' });
+  const secret = await sealSecret(S.keys.pubKey, { p: pw });
+  const r = await api('/api/items', { meta, secret });
+  const item = { id: r.id, name, url: '', secret, created: r.created };
+  S.items.unshift(item);
+  S.q = ''; $('#h-q').value = ''; S.idx = 0;
+  setTimeout(() => renderHome(item.id), 250);
+  return item;
+}
+// Save a password the user already has. Sealed in the phone exactly like a generated one.
+function importPwSheet(el) {
+  el.replaceChildren();
+  sheetHead(el, 'סיסמה קיימת', 'הכנס סיסמה שכבר יש לך, והיא תינעל בכספת משלה.', 'סיסמה חדשה', () => newPwSheet(el));
+  const col = h('div', 'sh-col');
+  const name = h('input', 'input'); name.placeholder = 'שם, למשל: אינסטגרם'; name.maxLength = 60; name.enterKeyHint = 'next';
+  const wrap = h('div', 'pw-field');
+  const pin = h('input', 'input'); pin.type = 'password'; pin.placeholder = 'הסיסמה'; pin.maxLength = 128;
+  pin.autocomplete = 'off'; pin.spellcheck = false; pin.setAttribute('autocapitalize', 'off'); pin.setAttribute('autocorrect', 'off');
+  pin.dir = 'ltr'; pin.enterKeyHint = 'done';
+  const eye = h('button', 'pw-eye'); eye.type = 'button'; eye.setAttribute('aria-label', 'הצג סיסמה'); eye.appendChild(icon('eye'));
+  eye.onclick = () => {
+    const on = pin.type === 'password';
+    pin.type = on ? 'text' : 'password';
+    eye.replaceChildren(icon(on ? 'eyeoff' : 'eye'));
+    eye.setAttribute('aria-label', on ? 'הסתר סיסמה' : 'הצג סיסמה');
+  };
+  wrap.append(pin, eye);
+  const save = btn('primary big', 'שמירה', 'lock'); save.disabled = true;
+  const upd = () => { save.disabled = !name.value.trim() || !pin.value; };
+  name.oninput = upd; pin.oninput = upd;
+  name.onkeydown = (e) => { if (e.key === 'Enter') pin.focus(); };
+  pin.onkeydown = (e) => { if (e.key === 'Enter' && !save.disabled) save.click(); };
+  save.onclick = async () => {
+    const n = name.value.trim().slice(0, 60), pw = pin.value.slice(0, 128);
+    save.disabled = true;
+    try {
+      const item = await saveItem(n, pw);
+      pin.value = ''; sheetClose = null;
+      el.replaceChildren();
+      el.append(h('h3', 'sh-title', item.name), h('p', 'sh-sub', 'הסיסמה נשמרה. אפשר לפתוח אותה מהכספת בכל רגע.'));
+      const ok = h('div', 'saved'); ok.append(icon('lock'), document.createTextNode('נשמרה ונעולה בכספת משלה'));
+      const done = btn('soft big', 'סיום'); done.onclick = closeSheet;
+      el.append(ok, done);
+    } catch (e) { toast(e.message); upd(); }
+  };
+  sheetClose = () => { pin.value = ''; };
+  col.append(name, wrap, save);
+  el.appendChild(col);
+  setTimeout(() => name.focus(), 120);
+}
 function scramble(node, finalText) {
   const all = SETS.join('');
   let f = 0;
