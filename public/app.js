@@ -756,34 +756,51 @@ async function saveItem(name, pw) {
 function importPwSheet(el, keep) {
   el.replaceChildren();
   let name;
-  sheetHead(el, 'סיסמה קיימת', 'הכנס סיסמה שכבר יש לך, והיא תינעל בכספת משלה.', 'סיסמה חדשה', () => { pin.value = ''; newPwSheet(el, name.value); });
+  sheetHead(el, 'סיסמה קיימת', 'הכנס סיסמה שכבר יש לך, והיא תינעל בכספת משלה.', 'סיסמה חדשה', () => { secret = ''; pin.value = ''; newPwSheet(el, name.value); });
   const col = h('div', 'sh-col');
   name = nameInput('שם, למשל: אינסטגרם', keep); name.enterKeyHint = 'next';
   const wrap = h('div', 'pw-field');
-  // a plain text field drawn as dots: a real password field makes the phone's
-  // password manager jump in (and ask for Face ID) while typing the name
-  const pin = h('input', 'input dots'); pin.type = 'text'; pin.name = 'gk-secret'; pin.placeholder = 'הסיסמה'; pin.maxLength = 128;
+  // An ordinary text box that we fill with dots ourselves, keeping the real password
+  // only in memory. Anything that looks like a password box (even a dotted style)
+  // makes the iPhone's password manager jump in and ask for Face ID.
+  const pin = h('input', 'input'); pin.type = 'text'; pin.name = 'gk-note'; pin.placeholder = 'הסיסמה'; pin.maxLength = 128;
+  pin.setAttribute('data-1p-ignore', ''); pin.setAttribute('data-lpignore', 'true');
+  let secret = '', masked = true;
+  const BUL = '\u2022';
+  const paint = (caret) => { pin.value = masked ? BUL.repeat(secret.length) : secret; if (caret != null) { try { pin.setSelectionRange(caret, caret); } catch { /* none */ } } };
+  const sync = () => {
+    const v = pin.value;
+    if (!masked) { secret = v.slice(0, 128); return; }
+    const L = secret.length, caret = pin.selectionStart ?? v.length;
+    let st = caret; while (st > 0 && v[st - 1] !== BUL) st--;
+    const ins = v.slice(st, caret).replaceAll(BUL, '');
+    const tail = Math.max(0, Math.min(L - st, v.length - caret));
+    secret = (secret.slice(0, Math.min(st, L)) + ins + secret.slice(L - tail)).slice(0, 128);
+    paint(Math.min(st + ins.length, secret.length));
+  };
+  pin.addEventListener('input', (e) => { if (!e.isComposing) { sync(); upd(); } });
+  pin.addEventListener('compositionend', () => { sync(); upd(); });
   pin.autocomplete = 'off'; pin.spellcheck = false; pin.setAttribute('autocapitalize', 'off'); pin.setAttribute('autocorrect', 'off');
   pin.dir = 'ltr'; pin.enterKeyHint = 'done';
   const eye = h('button', 'pw-eye'); eye.type = 'button'; eye.setAttribute('aria-label', 'הצג סיסמה'); eye.appendChild(icon('eye'));
   eye.onclick = () => {
-    const on = pin.classList.contains('dots');
-    pin.classList.toggle('dots', !on);
+    const on = masked;
+    masked = !masked; paint();
     eye.replaceChildren(icon(on ? 'eyeoff' : 'eye'));
     eye.setAttribute('aria-label', on ? 'הסתר סיסמה' : 'הצג סיסמה');
   };
   wrap.append(pin, eye);
   const save = btn('primary big', 'שמירה', 'lock'); save.disabled = true;
-  const upd = () => { save.disabled = !name.value.trim() || !pin.value; };
-  name.oninput = upd; pin.oninput = upd;
+  const upd = () => { save.disabled = !name.value.trim() || !secret; };
+  name.oninput = upd;
   name.onkeydown = (e) => { if (e.key === 'Enter') pin.focus(); };
   pin.onkeydown = (e) => { if (e.key === 'Enter' && !save.disabled) save.click(); };
   save.onclick = async () => {
-    const n = name.value.trim().slice(0, 60), pw = pin.value.slice(0, 128);
+    const n = name.value.trim().slice(0, 60), pw = secret.slice(0, 128);
     save.disabled = true;
     try {
       const item = await saveItem(n, pw);
-      pin.value = ''; sheetClose = null;
+      secret = ''; pin.value = ''; sheetClose = null;
       el.replaceChildren();
       el.append(h('h3', 'sh-title', item.name), h('p', 'sh-sub', 'הסיסמה נשמרה. אפשר לפתוח אותה מהכספת בכל רגע.'));
       const ok = h('div', 'saved'); ok.append(icon('lock'), document.createTextNode('נשמרה ונעולה בכספת משלה'));
@@ -791,7 +808,7 @@ function importPwSheet(el, keep) {
       el.append(ok, done);
     } catch (e) { toast(e.message); upd(); }
   };
-  sheetClose = () => { pin.value = ''; };
+  sheetClose = () => { secret = ''; pin.value = ''; };
   col.append(name, wrap, save);
   el.appendChild(col);
   upd();
