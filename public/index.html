@@ -28,8 +28,8 @@
 <meta name="twitter:description" content="סיסמאות חזקות בלחיצה, נעולות כל אחת בכספת משלה ונפתחות בפנים או בקוד">
 <meta name="twitter:image" content="https://ghostkey.nimrodyaroker.workers.dev/og.jpg">
 <link rel="preload" href="/fonts/rubik-he.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css?v=7">
-<script src="/app.js?v=5" defer></script>
+<link rel="stylesheet" href="/app.css?v=8">
+<script src="/app.js?v=6" defer></script>
 </head>
 <body>
 <!-- living background: drifting hex grid, breathing glow, scan line -->
@@ -146,25 +146,34 @@
     <button class="link" id="l-master">כניסה עם הסיסמה הראשית</button>
   </section>
 
-  <!-- home: vault stack -->
+  <!-- home: page 1 = the button, page 2 = the vaults -->
   <section class="screen" id="s-home">
-    <header class="bar">
-      <button class="avatar" id="h-me" aria-label="הגדרות"></button>
-      <div class="brand"><span dir="ltr">GHOSTKEY</span><i class="lg"><svg viewBox="0 0 64 64"><use href="#i-ghost"/></svg></i></div>
-    </header>
-    <div class="create-wrap">
-      <button class="create" id="h-new" aria-label="סיסמה חדשה">
-        <i class="ring r1"></i><i class="ring r2"></i>
-        <span class="create-core"><svg viewBox="0 0 24 24"><use href="#i-key"/></svg><b>סיסמה חדשה</b></span>
-      </button>
+    <div class="pg pg-hero" id="h-hero">
+      <canvas class="circuit" id="h-circuit" aria-hidden="true"></canvas>
+      <header class="bar">
+        <button class="avatar" id="h-me" aria-label="הגדרות"></button>
+        <div class="brand"><span dir="ltr">GHOSTKEY</span><i class="lg"><svg viewBox="0 0 64 64"><use href="#i-ghost"/></svg></i></div>
+      </header>
+      <div class="create-wrap">
+        <div class="chip" aria-hidden="true"><svg viewBox="0 0 190 190"><rect class="pin" x="37" y="14" width="6" height="10" rx="2"/><rect class="pin on" x="37" y="166" width="6" height="10" rx="2"/><rect class="pin" x="14" y="37" width="10" height="6" rx="2"/><rect class="pin on" x="166" y="37" width="10" height="6" rx="2"/><rect class="pin on" x="59" y="14" width="6" height="10" rx="2"/><rect class="pin" x="59" y="166" width="6" height="10" rx="2"/><rect class="pin on" x="14" y="59" width="10" height="6" rx="2"/><rect class="pin" x="166" y="59" width="10" height="6" rx="2"/><rect class="pin" x="81" y="14" width="6" height="10" rx="2"/><rect class="pin on" x="81" y="166" width="6" height="10" rx="2"/><rect class="pin" x="14" y="81" width="10" height="6" rx="2"/><rect class="pin on" x="166" y="81" width="10" height="6" rx="2"/><rect class="pin on" x="103" y="14" width="6" height="10" rx="2"/><rect class="pin" x="103" y="166" width="6" height="10" rx="2"/><rect class="pin on" x="14" y="103" width="10" height="6" rx="2"/><rect class="pin" x="166" y="103" width="10" height="6" rx="2"/><rect class="pin" x="125" y="14" width="6" height="10" rx="2"/><rect class="pin on" x="125" y="166" width="6" height="10" rx="2"/><rect class="pin" x="14" y="125" width="10" height="6" rx="2"/><rect class="pin on" x="166" y="125" width="10" height="6" rx="2"/><rect class="pin on" x="147" y="14" width="6" height="10" rx="2"/><rect class="pin" x="147" y="166" width="6" height="10" rx="2"/><rect class="pin on" x="14" y="147" width="10" height="6" rx="2"/><rect class="pin" x="166" y="147" width="10" height="6" rx="2"/></svg></div>
+        <button class="create" id="h-new" aria-label="סיסמה חדשה">
+          <span class="create-core">
+            <svg class="traces" viewBox="0 0 150 150"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M20 30h30l10 10M130 30h-25l-10 12M20 120h25l12-12M130 120h-28l-10-10M75 10v18M75 140v-16"/><circle cx="60" cy="40" r="2.5"/><circle cx="95" cy="42" r="2.5"/><circle cx="57" cy="108" r="2.5"/><circle cx="92" cy="110" r="2.5"/></g></svg>
+            <svg class="kk" viewBox="0 0 24 24"><use href="#i-key"/></svg><b>סיסמה חדשה</b>
+          </span>
+        </button>
+      </div>
+      <button class="down" id="h-down" aria-label="לכספות"><svg viewBox="0 0 22 14"><use href="#i-down"/></svg><svg viewBox="0 0 22 14"><use href="#i-down"/></svg></button>
     </div>
-    <div class="stack-head">
-      <span class="count" id="h-count"></span>
-      <button class="search-pill" id="h-search"><svg><use href="#i-search"/></svg><input id="h-q" placeholder="חיפוש" maxlength="40" enterkeyhint="search" aria-label="חיפוש"></button>
+    <div class="pg pg-list" id="h-list">
+      <div class="stack-head">
+        <span class="count" id="h-count"></span>
+        <button class="search-pill" id="h-search"><svg><use href="#i-search"/></svg><input id="h-q" placeholder="חיפוש" maxlength="40" enterkeyhint="search" aria-label="חיפוש"></button>
+      </div>
+      <div class="stack" id="h-stack" aria-live="polite"></div>
+      <p class="stack-hint" id="h-hint">החלק לצדדים · לחץ לפתיחה</p>
+      <div class="rail" id="h-rail"></div>
     </div>
-    <div class="stack" id="h-stack" aria-live="polite"></div>
-    <p class="stack-hint" id="h-hint">החלק לצדדים · לחץ לפתיחה</p>
-    <div class="rail" id="h-rail"></div>
   </section>
 </main>
 
@@ -186,6 +195,7 @@
   <symbol id="i-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></g></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 22 14"><path d="M3 3l8 8 8-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></g></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/></g></symbol>

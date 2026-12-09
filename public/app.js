@@ -130,6 +130,29 @@ const devKey = (u) => 'gk_dev_' + u;
 function loadDev(u) { try { return JSON.parse(localStorage.getItem(devKey(u)) || 'null'); } catch { return null; } }
 function saveDev() { try { if (S.dev) localStorage.setItem(devKey(S.user), JSON.stringify(S.dev)); else localStorage.removeItem(devKey(S.user)); } catch { /* private mode */ } }
 
+// The key that opens only the names & links is kept in this phone (it can't be
+// read out, only used), so the app opens without face / code. Passwords still
+// need face / code every time: they use a different key that is never kept open.
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('ghostkey', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('k');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function idbDo(mode, fn) {
+  const db = await idb();
+  try {
+    return await new Promise((res, rej) => {
+      const t = db.transaction('k', mode); const q = fn(t.objectStore('k'));
+      t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  } finally { db.close(); }
+}
+const metaSave = (u, key) => idbDo('readwrite', st => st.put(key, 'meta_' + u)).catch(() => {});
+const metaLoad = (u) => idbDo('readonly', st => st.get('meta_' + u)).catch(() => null);
+const metaForget = (u) => u ? idbDo('readwrite', st => st.delete('meta_' + u)).catch(() => {}) : Promise.resolve();
+
 // ---------------- ui helpers ----------------
 function h(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function icon(id, cls) {
@@ -245,7 +268,7 @@ async function akFromPin(pin) {
   try { r = await api('/api/device/unlock', { deviceId: S.dev.id, proof }); }
   catch (e) {
     wipe(pk);
-    if (e.data?.reset) { S.dev = null; saveDev(); toast(e.message, 4200); setTimeout(() => { closeSheet(); startMaster(); }, 400); return null; }
+    if (e.data?.reset) { S.dev = null; saveDev(); metaForget(S.user); S.metaKey = null; toast(e.message, 4200); setTimeout(() => { closeSheet(); startMaster(); }, 400); return null; }
     if (e.status === 403) return e.data.left === 1 ? 'קוד שגוי · נשאר ניסיון אחד' : `קוד שגוי · נשארו ${e.data.left} ניסיונות`;
     throw e;
   }
@@ -332,6 +355,10 @@ async function newRecoveryBlobs(ak, master) {
 async function enterVault(ak) {
   S.metaKey = await hkdfKey(ak, 'meta');
   wipe(ak);
+  await metaSave(S.user, S.metaKey);
+  await openList();
+}
+async function openList() {
   const { items } = await api('/api/items');
   const list = [];
   for (const it of items) {
@@ -341,14 +368,8 @@ async function enterVault(ak) {
   S.items = list;
   S.idx = 0; S.q = ''; $('#h-q').value = '';
   renderHome();
+  $('#s-home').scrollTop = 0;
   show('home');
-  armIdle();
-}
-function lockNow() {
-  S.metaKey = null; S.items = []; S.view = [];
-  $('#h-stack').replaceChildren();
-  if ($('#sheet').classList.contains('on')) closeSheet();
-  if (S.dev) showLock(); else startMaster();
 }
 
 // ---------------- flows ----------------
@@ -356,6 +377,11 @@ async function boot() {
   try {
     const k = await api('/api/keys');
     S.user = k.username; S.keys = k; S.dev = loadDev(k.username);
+    const mk = S.dev ? await metaLoad(k.username) : null;
+    if (mk) {
+      S.metaKey = mk;
+      try { await openList(); return; } catch (e) { if (e.status === 401) throw e; S.metaKey = null; }
+    }
     if (S.dev) showLock(); else startMaster();
   } catch (e) {
     if (e.status === 401) showAuth(); else { toast(e.message, 5000); showAuth(); }
@@ -546,6 +572,7 @@ $('#f-rec').addEventListener('submit', async (e) => {
     const k = await api('/api/recover/finish', { token: st.token, ...fresh.body });
     S.user = k.username; S.keys = k;
     S.dev = null; try { localStorage.removeItem(devKey(user)); } catch { /* none */ }
+    await metaForget(user);
     $('#r-code').value = $('#r-pass').value = $('#r-pass2').value = '';
     busy(false);
     toast('הסיסמה הראשית הוחלפה. זה קוד השחזור החדש שלך', 4500);
@@ -607,7 +634,7 @@ function renderHome(newId) {
     const e = h('div', 'empty');
     const eg = h('div', 'eg'); eg.appendChild(icon('ghost'));
     if (n) e.append(eg, h('b', null, 'לא נמצאה כספת בשם הזה'));
-    else e.append(eg, h('b', null, 'עוד אין כאן סיסמאות'), h('span', null, 'לחץ על הכפתור הכחול, תן שם, וסיסמה חזקה תינעל בכספת משלה.'));
+    else e.append(eg, h('b', null, 'עוד אין כאן סיסמאות'), h('span', null, 'עלה למעלה ולחץ על הכפתור הכחול, תן שם, וסיסמה חזקה תינעל בכספת משלה.'));
     st.appendChild(e);
     $('#h-rail').replaceChildren();
     return;
@@ -692,7 +719,7 @@ function go(d) {
   };
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
-  st.addEventListener('wheel', (e) => { e.preventDefault(); const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY; if (Math.abs(d) > 8) { clearTimeout(st._w); st._w = setTimeout(() => go(d > 0 ? 1 : -1), 40); } }, { passive: false });
+  st.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); const d = -e.deltaX; if (Math.abs(d) > 8) { clearTimeout(st._w); st._w = setTimeout(() => go(d > 0 ? 1 : -1), 40); } }, { passive: false });
   st.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') go(1); else if (e.key === 'ArrowRight') go(-1);
     else if ((e.key === 'Enter' || e.key === ' ') && S.view[S.idx]) openFolder(S.view[S.idx]);
@@ -1041,14 +1068,12 @@ $('#h-me').onclick = async () => {
     }
     const pinO = h('button', 'opt'); pinO.append(icon('lock'), h('span', null, 'החלפת הקוד המהיר'));
     pinO.onclick = async () => { const ak = await verifySheet('הקוד הנוכחי'); if (ak) { S.metaKey = null; setTimeout(() => startPinSet(ak), 350); } };
-    const lockO = h('button', 'opt'); lockO.append(icon('ghost'), h('span', null, 'נעילה עכשיו'));
-    lockO.onclick = () => { closeSheet(); lockNow(); };
     const outO = h('button', 'opt'); outO.append(icon('out'), h('span', null, 'יציאה מהחשבון'));
     outO.onclick = () => { closeSheet(); logout(); };
     const delO = h('button', 'opt red'); delO.append(icon('trash'), h('span', null, 'מחיקת החשבון'));
     delO.onclick = () => deleteAccountSheet();
-    col.append(pinO, lockO, outO, delO);
-    const facts = h('p', 'facts', 'כל סיסמה ננעלת בטלפון שלך לפני שהיא נשמרת. גם אנחנו לא יכולים לראות אותה. הכספות ננעלות לבד אחרי דקה ברקע או 5 דקות בלי שימוש.');
+    col.append(pinO, outO, delO);
+    const facts = h('p', 'facts', 'כל סיסמה ננעלת בטלפון שלך לפני שהיא נשמרת. גם אנחנו לא יכולים לראות אותה. כל הצגה או העתקה של סיסמה נפתחת רק בפנים או בקוד, וכספת פתוחה ננעלת שוב אחרי 90 שניות.');
     el.append(me, col, facts);
   });
 };
@@ -1065,6 +1090,7 @@ function deleteAccountSheet() {
         const m = await fromMaster(inp.value, S.keys.kdfSalt);
         await api('/api/account/delete', { authKey: m.authKey });
         try { localStorage.removeItem(devKey(S.user)); } catch { /* none */ }
+        await metaForget(S.user);
         busy(false); closeSheet();
         Object.assign(S, { user: null, keys: null, metaKey: null, items: [], dev: null });
         toast('החשבון נמחק'); showAuth();
@@ -1077,21 +1103,74 @@ function deleteAccountSheet() {
 async function logout() {
   try { await api('/api/logout', { deviceId: S.dev?.id || '' }); } catch { /* ignore */ }
   try { localStorage.removeItem(devKey(S.user)); } catch { /* none */ }
+  await metaForget(S.user);
   Object.assign(S, { user: null, keys: null, metaKey: null, items: [], dev: null });
   showAuth();
 }
 
-// ---------------- auto lock ----------------
-let idleT, hiddenAt = 0;
-function armIdle() { clearTimeout(idleT); if (S.metaKey) idleT = setTimeout(lockNow, 5 * 60000); }
-['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, armIdle, { passive: true }));
+// ---------------- leaving the app closes an open vault ----------------
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) hiddenAt = Date.now();
-  else if (S.metaKey && Date.now() - hiddenAt > 60000) lockNow();
+  if (document.hidden && $('#sheet').classList.contains('on')) closeSheet();
 });
 
 // ---------------- feels like an app: no pinch or double-tap zoom ----------------
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+// ---------------- page 1: circuit lines wired into the button ----------------
+$('#h-down').onclick = () => $('#h-list').scrollIntoView({ behavior: 'smooth' });
+(() => {
+  const cv = $('#h-circuit'), hero = $('#h-hero'), x = cv.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0, P = [], raf = 0, seen = true;
+  const build = () => {
+    const r = hero.getBoundingClientRect(); if (!r.width) return;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const CX = W / 2, CY = H / 2, M = 100;
+    const fx = (f) => f * W, fy = (f) => f * H;
+    const ends = [[0, fy(.16)], [0, fy(.33)], [0, fy(.7)], [0, fy(.86)], [W, fy(.2)], [W, fy(.42)], [W, fy(.63)], [W, fy(.83)],
+      [fx(.2), H], [fx(.52), H * 1.02], [fx(.8), H], [fx(.14), 0], [fx(.86), 0]];
+    let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    P = ends.map(([ex, ey]) => {
+      const pts = [[ex, ey]];
+      const mx = ex === 0 ? 34 + rnd() * 40 : ex === W ? W - 34 - rnd() * 40 : ex;
+      const my = ey >= H ? H - 120 - rnd() * 50 : ey === 0 ? fy(.17) + rnd() * 30 : ey;
+      pts.push([mx, my]);
+      const dx = CX - mx, dy = CY - my, k = Math.min(Math.abs(dx), Math.abs(dy)) * .7;
+      const gx = mx + Math.sign(dx) * k, gy = my + Math.sign(dy) * k;
+      pts.push([gx, gy]);
+      const a = Math.atan2(CY - gy, CX - gx), c = Math.cos(a), s = Math.sin(a);
+      pts.push(Math.abs(c) > Math.abs(s) ? [CX - Math.sign(c) * M, CY - s * M / Math.abs(c)] : [CX - c * M / Math.abs(s), CY - Math.sign(s) * M]);
+      const segs = []; let L = 0;
+      for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(l); L += l; }
+      return { pts, segs, L, off: rnd(), sp: .16 + rnd() * .12 };
+    });
+  };
+  const at = (p, t) => { let d = t * p.L; for (let i = 0; i < p.segs.length; i++) { if (d <= p.segs[i]) { const f = d / p.segs[i]; return [p.pts[i][0] + (p.pts[i + 1][0] - p.pts[i][0]) * f, p.pts[i][1] + (p.pts[i + 1][1] - p.pts[i][1]) * f]; } d -= p.segs[i]; } return p.pts[p.pts.length - 1]; };
+  const draw = (t) => {
+    x.clearRect(0, 0, W, H); x.lineJoin = 'round';
+    for (const p of P) {
+      x.beginPath(); p.pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]));
+      x.strokeStyle = 'rgba(29,107,255,.17)'; x.lineWidth = 1.4; x.stroke();
+      x.beginPath(); x.arc(p.pts[1][0], p.pts[1][1], 3, 0, 7); x.fillStyle = 'rgba(29,107,255,.3)'; x.fill();
+      const ph = (t * p.sp + p.off) % 1;
+      for (let k = 0; k < 10; k++) { const q = at(p, Math.max(0, ph - k * .012)); x.beginPath(); x.arc(q[0], q[1], 2.6 - k * .2, 0, 7); x.fillStyle = `rgba(124,198,255,${.95 - k * .09})`; x.fill(); }
+      const hd = at(p, ph), g = x.createRadialGradient(hd[0], hd[1], 0, hd[0], hd[1], 12);
+      g.addColorStop(0, 'rgba(29,107,255,.45)'); g.addColorStop(1, 'rgba(29,107,255,0)'); x.fillStyle = g; x.fillRect(hd[0] - 12, hd[1] - 12, 24, 24);
+    }
+  };
+  const loop = (ms) => { draw(ms / 1000); raf = requestAnimationFrame(loop); };
+  const run = () => {
+    cancelAnimationFrame(raf); raf = 0;
+    if (!$('#s-home').classList.contains('on') || document.hidden || !seen) return;
+    if (!W) build();
+    if (still) draw(0); else raf = requestAnimationFrame(loop);
+  };
+  new IntersectionObserver((e) => { seen = e[0].isIntersecting; run(); }).observe(hero);
+  new ResizeObserver(() => { W = 0; run(); }).observe(hero);
+  new MutationObserver(run).observe($('#s-home'), { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('visibilitychange', run);
+})();
 
 boot();
