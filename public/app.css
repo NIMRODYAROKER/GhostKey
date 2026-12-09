@@ -222,6 +222,7 @@ svg{display:block}
 .sh-sub{color:var(--ink2);font-size:14.5px;margin-bottom:18px;line-height:1.5}
 .sh-head{display:flex;align-items:flex-start;gap:12px}
 .sh-head .sh-title{flex:1;min-width:0}
+.sh-head .mini-link{background:none;padding:0 2px}
 .pw-field{position:relative}
 .pw-field .input{padding-left:54px;text-align:right}
 .pw-field .input:placeholder-shown{direction:rtl}
