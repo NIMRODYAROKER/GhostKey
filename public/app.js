@@ -599,9 +599,10 @@ function renderHome(newId) {
   S.view = filtered();
   if (S.idx > S.view.length - 1) S.idx = Math.max(0, S.view.length - 1);
   const n = S.items.length;
-  $('#h-count').textContent = n === 0 ? '' : n === 1 ? 'כספת אחת' : `${n} כספות`;
-  $('#h-search').hidden = n < 2;
-  $('#h-hint').textContent = S.view.length > 1 ? 'החלק למעלה ולמטה בין הכספות · לחץ לפתיחה' : S.view.length === 1 ? 'לחץ על הכספת כדי לפתוח' : '';
+  const cnt = n === 0 ? '' : n === 1 ? 'כספת אחת' : `${n} כספות`;
+  $('#h-count').textContent = '';
+  $('#h-search').hidden = n < 1;
+  $('#h-hint').textContent = S.view.length > 1 ? cnt + ' · החלק לצדדים · לחץ לפתיחה' : S.view.length === 1 ? cnt + ' · לחץ על הכספת כדי לפתוח' : '';
   if (!S.view.length) {
     const e = h('div', 'empty');
     const eg = h('div', 'eg'); eg.appendChild(icon('ghost'));
@@ -634,13 +635,15 @@ function layout(drag = 0) {
   const rail = $('#h-rail');
   cards.forEach((c) => {
     const pos = Number(c.dataset.i) - S.idx;
-    let ty, sc, op, z, blur = 0;
-    if (pos < 0) { ty = 170; sc = 1.04; op = 0; z = 50; }
-    else { ty = -pos * 24; sc = 1 - pos * 0.065; op = pos > 3 ? 0 : 1 - pos * 0.12; z = 40 - pos; blur = pos > 0 ? Math.min(pos, 3) * 0.6 : 0; }
-    if (pos === 0 && drag) { ty += drag; sc = 1 - Math.min(Math.abs(drag), 200) / 2000; }
-    if (pos === 1 && drag < 0) { const k = Math.min(1, -drag / 160); ty = -24 * (1 - k); sc = 0.935 + 0.065 * k; }
-    if (pos === -1 && drag > 0) { const k = Math.min(1, drag / 160); ty = 170 * (1 - k); op = k; }
-    c.style.transform = `translate3d(0,${ty}px,0) scale(${sc})`;
+    // RTL: the cards behind peek out on the left; a card you pass flies off to the right
+    const OUT = 380, STEP = 26;
+    let tx, rot = 0, sc, op, z, blur = 0;
+    if (pos < 0) { tx = OUT; rot = 12; sc = 1; op = 0; z = 50; }
+    else { tx = -pos * STEP; sc = 1 - pos * 0.065; op = pos > 3 ? 0 : 1 - pos * 0.12; z = 40 - pos; blur = pos > 0 ? Math.min(pos, 3) * 0.6 : 0; }
+    if (pos === 0 && drag) { tx += drag; rot = drag / 22; sc = 1 - Math.min(Math.abs(drag), 200) / 2000; }
+    if (pos === 1 && drag > 0) { const k = Math.min(1, drag / 160); tx = -STEP * (1 - k); sc = 0.935 + 0.065 * k; }
+    if (pos === -1 && drag < 0) { const k = Math.min(1, -drag / 160); tx = OUT * (1 - k); rot = 12 * (1 - k); op = k; }
+    c.style.transform = `translate3d(${tx}px,0,0) rotate(${rot}deg) scale(${sc})`;
     c.style.opacity = op;
     c.style.zIndex = z;
     c.style.filter = blur ? `blur(${blur}px) saturate(.9)` : '';
@@ -648,7 +651,7 @@ function layout(drag = 0) {
     c.classList.toggle('out', op === 0);
     c.tabIndex = pos === 0 ? 0 : -1;
   });
-  // side rail (max 7 dots)
+  // dots under the stack (max 7)
   const n = S.view.length;
   rail.replaceChildren();
   if (n > 1) {
@@ -663,15 +666,15 @@ function go(d) {
 }
 (() => { // swipe between vaults
   const st = $('#h-stack');
-  let y0 = null, dy = 0, moved = false, t0 = 0, downCard = null;
+  let y0 = null, dy = 0, moved = false, t0 = 0, downCard = null; // y0/dy hold the sideways position
   const cards = () => st.querySelectorAll('.vault');
   st.addEventListener('pointerdown', (e) => {
     if (!S.view.length) return;
-    y0 = e.clientY; dy = 0; moved = false; t0 = Date.now(); downCard = e.target.closest('.vault');
+    y0 = e.clientX; dy = 0; moved = false; t0 = Date.now(); downCard = e.target.closest('.vault');
   });
   window.addEventListener('pointermove', (e) => {
     if (y0 == null) return;
-    dy = e.clientY - y0;
+    dy = e.clientX - y0;
     if (Math.abs(dy) > 6) { moved = true; cards().forEach(c => c.classList.add('drag')); layout(dy); }
   });
   const end = (e) => {
@@ -679,8 +682,8 @@ function go(d) {
     y0 = null;
     cards().forEach(c => c.classList.remove('drag'));
     const fast = Math.abs(dy) > 30 && Date.now() - t0 < 250;
-    if (moved && (dy < -60 || (fast && dy < 0))) go(1);
-    else if (moved && (dy > 60 || (fast && dy > 0))) go(-1);
+    if (moved && (dy > 60 || (fast && dy > 0))) go(1);
+    else if (moved && (dy < -60 || (fast && dy < 0))) go(-1);
     else if (!moved && e.type === 'pointerup' && downCard) {
       const i = Number(downCard.dataset.i);
       if (i === S.idx) openFolder(S.view[i]); else { S.idx = i; layout(); }
@@ -689,9 +692,9 @@ function go(d) {
   };
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
-  st.addEventListener('wheel', (e) => { e.preventDefault(); if (Math.abs(e.deltaY) > 8) { clearTimeout(st._w); st._w = setTimeout(() => go(e.deltaY > 0 ? 1 : -1), 40); } }, { passive: false });
+  st.addEventListener('wheel', (e) => { e.preventDefault(); const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY; if (Math.abs(d) > 8) { clearTimeout(st._w); st._w = setTimeout(() => go(d > 0 ? 1 : -1), 40); } }, { passive: false });
   st.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') go(1); else if (e.key === 'ArrowUp') go(-1);
+    if (e.key === 'ArrowLeft') go(1); else if (e.key === 'ArrowRight') go(-1);
     else if ((e.key === 'Enter' || e.key === ' ') && S.view[S.idx]) openFolder(S.view[S.idx]);
   });
 })();
@@ -710,13 +713,20 @@ function sheetHead(el, title, sub, switchLabel, onSwitch) {
   head.append(h('h3', 'sh-title', title), sw);
   el.append(head, h('p', 'sh-sub', sub));
 }
-function newPwSheet(el) {
+function nameInput(ph, keep) {
+  const i = h('input', 'input'); i.placeholder = ph; i.maxLength = 60;
+  i.autocomplete = 'off'; i.name = 'gk-label'; i.spellcheck = false;
+  i.value = keep || '';
+  return i;
+}
+function newPwSheet(el, keep) {
   el.replaceChildren();
   sheetClose = null;
-  sheetHead(el, 'סיסמה חדשה', 'תן לה שם, ואנחנו ניצור סיסמה חזקה וננעל אותה בכספת משלה.', 'כבר יש לי סיסמה', () => importPwSheet(el));
+  let inp;
+  sheetHead(el, 'סיסמה חדשה', 'תן לה שם, ואנחנו ניצור סיסמה חזקה וננעל אותה בכספת משלה.', 'כבר יש לי סיסמה', () => importPwSheet(el, inp.value));
   const col = h('div', 'sh-col');
-  const inp = h('input', 'input'); inp.placeholder = 'למשל: אינסטגרם'; inp.maxLength = 60; inp.enterKeyHint = 'done';
-  const go2 = btn('primary big', 'צור', 'key'); go2.disabled = true;
+  inp = nameInput('למשל: אינסטגרם', keep); inp.enterKeyHint = 'done';
+  const go2 = btn('primary big', 'צור', 'key'); go2.disabled = !inp.value.trim();
   inp.oninput = () => { go2.disabled = !inp.value.trim(); };
   inp.onkeydown = (e) => { if (e.key === 'Enter' && !go2.disabled) go2.click(); };
   go2.onclick = async () => {
@@ -743,19 +753,22 @@ async function saveItem(name, pw) {
   return item;
 }
 // Save a password the user already has. Sealed in the phone exactly like a generated one.
-function importPwSheet(el) {
+function importPwSheet(el, keep) {
   el.replaceChildren();
-  sheetHead(el, 'סיסמה קיימת', 'הכנס סיסמה שכבר יש לך, והיא תינעל בכספת משלה.', 'סיסמה חדשה', () => newPwSheet(el));
+  let name;
+  sheetHead(el, 'סיסמה קיימת', 'הכנס סיסמה שכבר יש לך, והיא תינעל בכספת משלה.', 'סיסמה חדשה', () => { pin.value = ''; newPwSheet(el, name.value); });
   const col = h('div', 'sh-col');
-  const name = h('input', 'input'); name.placeholder = 'שם, למשל: אינסטגרם'; name.maxLength = 60; name.enterKeyHint = 'next';
+  name = nameInput('שם, למשל: אינסטגרם', keep); name.enterKeyHint = 'next';
   const wrap = h('div', 'pw-field');
-  const pin = h('input', 'input'); pin.type = 'password'; pin.placeholder = 'הסיסמה'; pin.maxLength = 128;
+  // a plain text field drawn as dots: a real password field makes the phone's
+  // password manager jump in (and ask for Face ID) while typing the name
+  const pin = h('input', 'input dots'); pin.type = 'text'; pin.name = 'gk-secret'; pin.placeholder = 'הסיסמה'; pin.maxLength = 128;
   pin.autocomplete = 'off'; pin.spellcheck = false; pin.setAttribute('autocapitalize', 'off'); pin.setAttribute('autocorrect', 'off');
   pin.dir = 'ltr'; pin.enterKeyHint = 'done';
   const eye = h('button', 'pw-eye'); eye.type = 'button'; eye.setAttribute('aria-label', 'הצג סיסמה'); eye.appendChild(icon('eye'));
   eye.onclick = () => {
-    const on = pin.type === 'password';
-    pin.type = on ? 'text' : 'password';
+    const on = pin.classList.contains('dots');
+    pin.classList.toggle('dots', !on);
     eye.replaceChildren(icon(on ? 'eyeoff' : 'eye'));
     eye.setAttribute('aria-label', on ? 'הסתר סיסמה' : 'הצג סיסמה');
   };
@@ -781,7 +794,8 @@ function importPwSheet(el) {
   sheetClose = () => { pin.value = ''; };
   col.append(name, wrap, save);
   el.appendChild(col);
-  setTimeout(() => name.focus(), 120);
+  upd();
+  setTimeout(() => (name.value ? pin : name).focus(), 120);
 }
 function scramble(node, finalText) {
   const all = SETS.join('');
@@ -1058,5 +1072,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
   else if (S.metaKey && Date.now() - hiddenAt > 60000) lockNow();
 });
+
+// ---------------- feels like an app: no pinch or double-tap zoom ----------------
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
 boot();
